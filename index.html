@@ -1,0 +1,719 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Trishula Math Lab — App 02: Options Payoff & Black-Scholes Greeks</title>
+  <style>
+    :root {
+      --bg: #0b0f19;
+      --panel: #111827;
+      --border: #1f2937;
+      --accent: #00f0ff;
+      --accent-dim: rgba(0, 240, 255, 0.15);
+      --profit: #10b981;
+      --loss: #ef4444;
+      --bs-curve: #f59e0b;
+      --text: #f3f4f6;
+      --text-muted: #9ca3af;
+      --grid: rgba(255, 255, 255, 0.07);
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", monospace;
+      height: 100vh;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+    header {
+      background: var(--panel);
+      border-bottom: 1px solid var(--border);
+      padding: 10px 18px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      z-index: 10;
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-size: 0.95rem;
+      font-weight: 700;
+      letter-spacing: 0.05em;
+      text-transform: uppercase;
+      color: var(--accent);
+    }
+    .brand span {
+      background: var(--accent-dim);
+      border: 1px solid var(--accent);
+      padding: 2px 7px;
+      border-radius: 4px;
+      font-size: 0.7rem;
+    }
+    .main-container {
+      display: flex;
+      flex: 1;
+      height: calc(100vh - 58px);
+      position: relative;
+    }
+    .sidebar {
+      width: 400px;
+      background: var(--panel);
+      border-right: 1px solid var(--border);
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+      overflow-y: auto;
+      z-index: 5;
+    }
+    .canvas-container {
+      flex: 1;
+      position: relative;
+      background: #060911;
+      overflow: hidden;
+    }
+    canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      cursor: crosshair;
+    }
+    .card {
+      background: #161f30;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 12px 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .card-title {
+      font-size: 0.78rem;
+      text-transform: uppercase;
+      font-weight: 700;
+      letter-spacing: 0.05em;
+      color: var(--text-muted);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .preset-chips {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+    .chip {
+      background: #1f2937;
+      border: 1px solid #374151;
+      color: #d1d5db;
+      font-size: 0.72rem;
+      padding: 5px 9px;
+      border-radius: 4px;
+      cursor: pointer;
+      transition: all 0.15s;
+    }
+    .chip:hover {
+      border-color: var(--accent);
+      color: var(--accent);
+      background: var(--accent-dim);
+    }
+    .legs-list {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      max-height: 220px;
+      overflow-y: auto;
+    }
+    .leg-row {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      background: #0d131f;
+      padding: 8px;
+      border-radius: 6px;
+      border: 1px solid #232e42;
+      font-size: 0.8rem;
+    }
+    .leg-row select, .leg-row input {
+      background: #161f30;
+      border: 1px solid #374151;
+      color: #fff;
+      padding: 4px 6px;
+      border-radius: 4px;
+      font-family: inherit;
+      font-size: 0.78rem;
+    }
+    .leg-row input[type="number"] {
+      width: 58px;
+    }
+    .btn-remove {
+      background: transparent;
+      border: none;
+      color: #ef4444;
+      cursor: pointer;
+      font-weight: bold;
+      padding: 2px 6px;
+    }
+    .slider-group {
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }
+    .slider-header {
+      display: flex;
+      justify-content: space-between;
+      font-size: 0.78rem;
+      color: var(--text-muted);
+    }
+    .slider-header span.val {
+      color: var(--accent);
+      font-weight: 700;
+    }
+    input[type="range"] {
+      width: 100%;
+      accent-color: var(--accent);
+      cursor: pointer;
+    }
+    .hud {
+      position: absolute;
+      top: 14px;
+      right: 14px;
+      background: rgba(17, 24, 39, 0.88);
+      backdrop-filter: blur(8px);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 12px 16px;
+      font-size: 0.8rem;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      pointer-events: none;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.4);
+      min-width: 220px;
+    }
+    .hud-line {
+      display: flex;
+      justify-content: space-between;
+      gap: 16px;
+    }
+    .hud-val {
+      font-weight: 700;
+      color: var(--accent);
+    }
+    .btn {
+      background: var(--accent);
+      color: #0b0f19;
+      border: none;
+      border-radius: 6px;
+      padding: 7px 12px;
+      font-weight: 700;
+      font-size: 0.78rem;
+      cursor: pointer;
+      transition: opacity 0.15s;
+    }
+    .btn-secondary {
+      background: #1f2937;
+      color: #f3f4f6;
+      border: 1px solid #374151;
+    }
+    .btn:hover { opacity: 0.9; }
+    .greeks-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 8px;
+      font-size: 0.78rem;
+    }
+    .greek-box {
+      background: #0d131f;
+      padding: 6px 8px;
+      border-radius: 6px;
+      border: 1px solid #232e42;
+      display: flex;
+      justify-content: space-between;
+    }
+    .greek-name { color: var(--text-muted); }
+    .greek-val { font-weight: 700; color: #fff; }
+  </style>
+</head>
+<body>
+
+  <header>
+    <div class="brand">
+      <span>APP 02</span>
+      TRISHULA MATH LAB // OPTIONS PAYOFF & BLACK-SCHOLES GREEKS
+    </div>
+    <div style="display: flex; gap: 8px;">
+      <a href="../index.html" class="btn btn-secondary" style="text-decoration: none;">⮌ Suite Hub</a>
+      <button id="btnResetView" class="btn btn-secondary">🎯 Reset View</button>
+    </div>
+  </header>
+
+  <div class="main-container">
+    <div class="sidebar">
+
+      <!-- Strategy Presets -->
+      <div class="card">
+        <div class="card-title">Strategy Presets</div>
+        <div class="preset-chips">
+          <div class="chip" onclick="applyPreset('long_call')">Long Call</div>
+          <div class="chip" onclick="applyPreset('covered_call')">Covered Call</div>
+          <div class="chip" onclick="applyPreset('straddle')">Long Straddle</div>
+          <div class="chip" onclick="applyPreset('iron_condor')">Iron Condor</div>
+          <div class="chip" onclick="applyPreset('bull_call_spread')">Bull Call Spread</div>
+        </div>
+      </div>
+
+      <!-- Active Legs -->
+      <div class="card">
+        <div class="card-title">
+          <span>Active Legs (Positions)</span>
+          <button class="btn" style="padding: 2px 8px; font-size: 0.7rem;" onclick="addLeg()">+ Add Leg</button>
+        </div>
+        <div class="legs-list" id="legsList"></div>
+      </div>
+
+      <!-- Market Environment Parameters -->
+      <div class="card">
+        <div class="card-title">Market Dynamics</div>
+        
+        <div class="slider-group">
+          <div class="slider-header">
+            <span>Spot Price ($S)</span>
+            <span class="val" id="valSpot">$100.00</span>
+          </div>
+          <input type="range" id="paramSpot" min="50" max="150" step="0.5" value="100">
+        </div>
+
+        <div class="slider-group">
+          <div class="slider-header">
+            <span>Implied Volatility (IV)</span>
+            <span class="val" id="valIV">30%</span>
+          </div>
+          <input type="range" id="paramIV" min="5" max="120" step="1" value="30">
+        </div>
+
+        <div class="slider-group">
+          <div class="slider-header">
+            <span>Days to Expiry (DTE)</span>
+            <span class="val" id="valDTE">30 days</span>
+          </div>
+          <input type="range" id="paramDTE" min="1" max="120" step="1" value="30">
+        </div>
+
+        <div class="slider-group">
+          <div class="slider-header">
+            <span>Risk-Free Rate (r)</span>
+            <span class="val" id="valRate">4.5%</span>
+          </div>
+          <input type="range" id="paramRate" min="0" max="10" step="0.1" value="4.5">
+        </div>
+      </div>
+
+      <!-- Portfolio Net Greeks -->
+      <div class="card">
+        <div class="card-title">Composite Portfolio Greeks</div>
+        <div class="greeks-grid">
+          <div class="greek-box"><span class="greek-name">Delta (Δ):</span><span class="greek-val" id="greekDelta">0.00</span></div>
+          <div class="greek-box"><span class="greek-name">Gamma (Γ):</span><span class="greek-val" id="greekGamma">0.00</span></div>
+          <div class="greek-box"><span class="greek-name">Theta (Θ / day):</span><span class="greek-val" id="greekTheta" style="color: #ef4444;">$0.00</span></div>
+          <div class="greek-box"><span class="greek-name">Vega (ν / 1%):</span><span class="greek-val" id="greekVega">$0.00</span></div>
+        </div>
+      </div>
+
+    </div>
+
+    <div class="canvas-container" id="canvasWrap">
+      <canvas id="optionsCanvas"></canvas>
+      
+      <!-- Coordinate HUD -->
+      <div class="hud" id="hud">
+        <div class="hud-line"><span>Underlying Price:</span><span class="hud-val" id="hudSpot">$100.00</span></div>
+        <div class="hud-line"><span>Expiry Payoff:</span><span class="hud-val" id="hudPayoff">$0.00</span></div>
+        <div class="hud-line"><span>Theoretical P/L (Today):</span><span class="hud-val" id="hudTheo" style="color: var(--bs-curve);">$0.00</span></div>
+        <div class="hud-line"><span>Max Profit:</span><span class="hud-val" id="hudMaxProfit" style="color: var(--profit);">Unlimited</span></div>
+        <div class="hud-line"><span>Max Loss:</span><span class="hud-val" id="hudMaxLoss" style="color: var(--loss);">-$0.00</span></div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // --- Standard Normal CDF & Math ---
+    function cdf(x) {
+      const a1 =  0.254829592, a2 = -0.284496736, a3 =  1.421413741;
+      const a4 = -1.453152027, a5 =  1.061405429, p  =  0.3275911;
+      const sign = (x < 0) ? -1 : 1;
+      const z = Math.abs(x) / Math.sqrt(2.0);
+      const t = 1.0 / (1.0 + p * z);
+      const y = 1.0 - (((((a5 * t + a4) * t) + a3) * t + a2) * t + a1) * t * Math.exp(-z * z);
+      return 0.5 * (1.0 + sign * y);
+    }
+    function pdf(x) {
+      return (1 / Math.sqrt(2 * Math.PI)) * Math.exp(-0.5 * x * x);
+    }
+
+    // --- Black-Scholes Formula ---
+    function bsPrice(type, S, K, T, r, sigma) {
+      if (T <= 0.0001) {
+        return type === 'call' ? Math.max(0, S - K) : Math.max(0, K - S);
+      }
+      const d1 = (Math.log(S / K) + (r + 0.5 * sigma * sigma) * T) / (sigma * Math.sqrt(T));
+      const d2 = d1 - sigma * Math.sqrt(T);
+      if (type === 'call') {
+        return S * cdf(d1) - K * Math.exp(-r * T) * cdf(d2);
+      } else {
+        return K * Math.exp(-r * T) * cdf(-d2) - S * cdf(-d1);
+      }
+    }
+
+    function bsGreeks(type, S, K, T, r, sigma) {
+      if (T <= 0.0001) return { delta: 0, gamma: 0, theta: 0, vega: 0 };
+      const d1 = (Math.log(S / K) + (r + 0.5 * sigma * sigma) * T) / (sigma * Math.sqrt(T));
+      const d2 = d1 - sigma * Math.sqrt(T);
+      const sqrtT = Math.sqrt(T);
+
+      let delta = (type === 'call') ? cdf(d1) : cdf(d1) - 1;
+      let gamma = pdf(d1) / (S * sigma * sqrtT);
+      let vega = S * pdf(d1) * sqrtT / 100; // per 1% vol
+      let theta = 0;
+      if (type === 'call') {
+        theta = (- (S * pdf(d1) * sigma) / (2 * sqrtT) - r * K * Math.exp(-r * T) * cdf(d2)) / 365;
+      } else {
+        theta = (- (S * pdf(d1) * sigma) / (2 * sqrtT) + r * K * Math.exp(-r * T) * cdf(-d2)) / 365;
+      }
+      return { delta, gamma, theta, vega };
+    }
+
+    // --- Strategy State ---
+    let legs = [
+      { id: 1, action: 'buy', type: 'call', strike: 100, premium: 3.50, qty: 1 }
+    ];
+
+    let spotPrice = 100;
+    let iv = 0.30;
+    let dte = 30;
+    let rate = 0.045;
+
+    // Presets
+    function applyPreset(name) {
+      if (name === 'long_call') {
+        legs = [{ id: 1, action: 'buy', type: 'call', strike: 100, premium: 3.50, qty: 1 }];
+      } else if (name === 'covered_call') {
+        legs = [
+          { id: 1, action: 'buy', type: 'call', strike: 0, premium: 100, qty: 1 }, // Synthetic Stock
+          { id: 2, action: 'sell', type: 'call', strike: 105, premium: 2.10, qty: 1 }
+        ];
+      } else if (name === 'straddle') {
+        legs = [
+          { id: 1, action: 'buy', type: 'call', strike: 100, premium: 3.50, qty: 1 },
+          { id: 2, action: 'buy', type: 'put', strike: 100, premium: 3.20, qty: 1 }
+        ];
+      } else if (name === 'iron_condor') {
+        legs = [
+          { id: 1, action: 'buy', type: 'put', strike: 85, premium: 0.80, qty: 1 },
+          { id: 2, action: 'sell', type: 'put', strike: 90, premium: 1.90, qty: 1 },
+          { id: 3, action: 'sell', type: 'call', strike: 110, premium: 1.80, qty: 1 },
+          { id: 4, action: 'buy', type: 'call', strike: 115, premium: 0.70, qty: 1 }
+        ];
+      } else if (name === 'bull_call_spread') {
+        legs = [
+          { id: 1, action: 'buy', type: 'call', strike: 95, premium: 6.20, qty: 1 },
+          { id: 2, action: 'sell', type: 'call', strike: 105, premium: 2.10, qty: 1 }
+        ];
+      }
+      renderLegsUI();
+      render();
+    }
+
+    function addLeg() {
+      const nextId = Date.now();
+      legs.push({ id: nextId, action: 'buy', type: 'call', strike: spotPrice, premium: 2.50, qty: 1 });
+      renderLegsUI();
+      render();
+    }
+
+    function removeLeg(id) {
+      legs = legs.filter(l => l.id !== id);
+      renderLegsUI();
+      render();
+    }
+
+    function renderLegsUI() {
+      const list = document.getElementById('legsList');
+      list.innerHTML = '';
+      legs.forEach(leg => {
+        const row = document.createElement('div');
+        row.className = 'leg-row';
+        row.innerHTML = `
+          <select onchange="updateLeg(${leg.id}, 'action', this.value)">
+            <option value="buy" ${leg.action === 'buy' ? 'selected' : ''}>BUY</option>
+            <option value="sell" ${leg.action === 'sell' ? 'selected' : ''}>SELL</option>
+          </select>
+          <input type="number" value="${leg.qty}" min="1" max="100" title="Qty" onchange="updateLeg(${leg.id}, 'qty', parseInt(this.value))">
+          <select onchange="updateLeg(${leg.id}, 'type', this.value)">
+            <option value="call" ${leg.type === 'call' ? 'selected' : ''}>CALL</option>
+            <option value="put" ${leg.type === 'put' ? 'selected' : ''}>PUT</option>
+          </select>
+          <span style="color: var(--text-muted);">$</span>
+          <input type="number" value="${leg.strike}" step="1" title="Strike" onchange="updateLeg(${leg.id}, 'strike', parseFloat(this.value))">
+          <span style="color: var(--text-muted);">prem:</span>
+          <input type="number" value="${leg.premium}" step="0.1" title="Premium" onchange="updateLeg(${leg.id}, 'premium', parseFloat(this.value))">
+          <button class="btn-remove" onclick="removeLeg(${leg.id})">✕</button>
+        `;
+        list.appendChild(row);
+      });
+    }
+
+    window.updateLeg = function(id, field, val) {
+      const target = legs.find(l => l.id === id);
+      if (target) {
+        target[field] = val;
+        render();
+      }
+    };
+
+    // --- Canvas & Rendering Engine ---
+    const canvas = document.getElementById('optionsCanvas');
+    const ctx = canvas.getContext('2d');
+    const wrap = document.getElementById('canvasWrap');
+
+    let origin = { x: 0, y: 0 };
+    let scaleX = 8;  // px per dollar stock price
+    let scaleY = 15; // px per dollar profit/loss
+    let cursorX = null;
+
+    function resize() {
+      canvas.width = wrap.clientWidth * window.devicePixelRatio;
+      canvas.height = wrap.clientHeight * window.devicePixelRatio;
+      ctx.scale(window.devicePixelRatio, window.devicePixelRatio);
+      if (origin.x === 0 && origin.y === 0) {
+        origin.x = wrap.clientWidth * 0.45;
+        origin.y = wrap.clientHeight * 0.55;
+      }
+      render();
+    }
+    window.addEventListener('resize', resize);
+
+    function toScreen(S, pl) {
+      return {
+        x: origin.x + (S - spotPrice) * scaleX,
+        y: origin.y - pl * scaleY
+      };
+    }
+    function toMath(px, py) {
+      return {
+        S: spotPrice + (px - origin.x) / scaleX,
+        pl: (origin.y - py) / scaleY
+      };
+    }
+
+    // Calculate Expiry Payoff for any given spot price
+    function calcExpiryPL(S) {
+      let total = 0;
+      for (let leg of legs) {
+        let intrinsic = 0;
+        if (leg.type === 'call') intrinsic = Math.max(0, S - leg.strike);
+        else intrinsic = Math.max(0, leg.strike - S);
+
+        let sign = leg.action === 'buy' ? 1 : -1;
+        total += sign * (intrinsic - leg.premium) * 100 * leg.qty;
+      }
+      return total;
+    }
+
+    // Calculate Black-Scholes Theoretical P/L today
+    function calcTodayPL(S) {
+      let total = 0;
+      const T = dte / 365.0;
+      for (let leg of legs) {
+        let currentOptValue = bsPrice(leg.type, S, leg.strike, T, rate, iv);
+        let sign = leg.action === 'buy' ? 1 : -1;
+        total += sign * (currentOptValue - leg.premium) * 100 * leg.qty;
+      }
+      return total;
+    }
+
+    // Compute composite Greeks
+    function calcCompositeGreeks() {
+      let totDelta = 0, totGamma = 0, totTheta = 0, totVega = 0;
+      const T = dte / 365.0;
+      for (let leg of legs) {
+        let g = bsGreeks(leg.type, spotPrice, leg.strike, T, rate, iv);
+        let sign = leg.action === 'buy' ? 1 : -1;
+        totDelta += sign * g.delta * 100 * leg.qty;
+        totGamma += sign * g.gamma * 100 * leg.qty;
+        totTheta += sign * g.theta * 100 * leg.qty;
+        totVega += sign * g.vega * 100 * leg.qty;
+      }
+      document.getElementById('greekDelta').textContent = totDelta.toFixed(2);
+      document.getElementById('greekGamma').textContent = totGamma.toFixed(4);
+      document.getElementById('greekTheta').textContent = (totTheta < 0 ? '-' : '+') + '$' + Math.abs(totTheta).toFixed(2);
+      document.getElementById('greekVega').textContent = '$' + totVega.toFixed(2);
+    }
+
+    function drawGrid() {
+      const w = wrap.clientWidth;
+      const h = wrap.clientHeight;
+
+      ctx.strokeStyle = '#1a2233';
+      ctx.lineWidth = 1;
+      ctx.font = '10px monospace';
+      ctx.fillStyle = '#6b7280';
+
+      // Zero P/L Axis (Break-even horizontal line)
+      ctx.strokeStyle = '#4b5563';
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.moveTo(0, origin.y);
+      ctx.lineTo(w, origin.y);
+      ctx.stroke();
+
+      // Current Spot Vertical Line
+      const spotPos = toScreen(spotPrice, 0);
+      ctx.strokeStyle = 'rgba(0, 240, 255, 0.4)';
+      ctx.setLineDash([4, 4]);
+      ctx.beginPath();
+      ctx.moveTo(spotPos.x, 0);
+      ctx.lineTo(spotPos.x, h);
+      ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.fillStyle = 'var(--accent)';
+      ctx.fillText(`Spot: $${spotPrice.toFixed(2)}`, spotPos.x + 6, 20);
+
+      // Price Grid
+      for (let s = Math.floor(spotPrice - 80); s <= spotPrice + 80; s += 10) {
+        const pt = toScreen(s, 0);
+        ctx.strokeStyle = '#1b2438';
+        ctx.beginPath();
+        ctx.moveTo(pt.x, 0);
+        ctx.lineTo(pt.x, h);
+        ctx.stroke();
+        ctx.fillStyle = '#6b7280';
+        ctx.fillText(`$${s}`, pt.x + 2, origin.y + 14);
+      }
+    }
+
+    function render() {
+      ctx.clearRect(0, 0, wrap.clientWidth, wrap.clientHeight);
+      drawGrid();
+
+      const w = wrap.clientWidth;
+      const minS = toMath(0, 0).S;
+      const maxS = toMath(w, 0).S;
+
+      // 1. Fill Shaded Profit/Loss Areas under Expiry Curve
+      ctx.beginPath();
+      let first = true;
+      for (let px = 0; px <= w; px += 2) {
+        const s = toMath(px, 0).S;
+        const pl = calcExpiryPL(s);
+        const pt = toScreen(s, pl);
+        if (first) { ctx.moveTo(pt.x, pt.y); first = false; }
+        else ctx.lineTo(pt.x, pt.y);
+      }
+      ctx.lineTo(w, origin.y);
+      ctx.lineTo(0, origin.y);
+      ctx.closePath();
+      ctx.fillStyle = 'rgba(16, 185, 129, 0.08)';
+      ctx.fill();
+
+      // 2. Draw Expiry Payoff Curve (Solid Cyan / Loss Red)
+      ctx.strokeStyle = '#00f0ff';
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      for (let px = 0; px <= w; px += 2) {
+        const s = toMath(px, 0).S;
+        const pl = calcExpiryPL(s);
+        const pt = toScreen(s, pl);
+        if (px === 0) ctx.moveTo(pt.x, pt.y);
+        else ctx.lineTo(pt.x, pt.y);
+      }
+      ctx.stroke();
+
+      // 3. Draw Black-Scholes Theoretical Curve Today (Orange Dash)
+      ctx.strokeStyle = '#f59e0b';
+      ctx.lineWidth = 2;
+      ctx.setLineDash([5, 5]);
+      ctx.beginPath();
+      for (let px = 0; px <= w; px += 2) {
+        const s = toMath(px, 0).S;
+        const pl = calcTodayPL(s);
+        const pt = toScreen(s, pl);
+        if (px === 0) ctx.moveTo(pt.x, pt.y);
+        else ctx.lineTo(pt.x, pt.y);
+      }
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      // 4. Cursor Inspector
+      if (cursorX !== null) {
+        const inspS = toMath(cursorX, 0).S;
+        const expPL = calcExpiryPL(inspS);
+        const theoPL = calcTodayPL(inspS);
+        const pt = toScreen(inspS, expPL);
+
+        ctx.strokeStyle = '#ff007f';
+        ctx.beginPath();
+        ctx.arc(pt.x, pt.y, 5, 0, Math.PI * 2);
+        ctx.fillStyle = '#ff007f';
+        ctx.fill();
+
+        document.getElementById('hudSpot').textContent = `$${inspS.toFixed(2)}`;
+        document.getElementById('hudPayoff').textContent = (expPL >= 0 ? '+' : '') + `$${expPL.toFixed(2)}`;
+        document.getElementById('hudPayoff').style.color = expPL >= 0 ? 'var(--profit)' : 'var(--loss)';
+        document.getElementById('hudTheo').textContent = (theoPL >= 0 ? '+' : '') + `$${theoPL.toFixed(2)}`;
+      }
+
+      calcCompositeGreeks();
+    }
+
+    // --- Listeners & Sliders ---
+    ['paramSpot', 'paramIV', 'paramDTE', 'paramRate'].forEach(id => {
+      const el = document.getElementById(id);
+      const valEl = document.getElementById(id.replace('param', 'val'));
+      el.addEventListener('input', () => {
+        if (id === 'paramSpot') {
+          spotPrice = parseFloat(el.value);
+          valEl.textContent = `$${spotPrice.toFixed(2)}`;
+        } else if (id === 'paramIV') {
+          iv = parseFloat(el.value) / 100.0;
+          valEl.textContent = `${el.value}%`;
+        } else if (id === 'paramDTE') {
+          dte = parseInt(el.value);
+          valEl.textContent = `${dte} days`;
+        } else if (id === 'paramRate') {
+          rate = parseFloat(el.value) / 100.0;
+          valEl.textContent = `${el.value}%`;
+        }
+        render();
+      });
+    });
+
+    wrap.addEventListener('mousemove', (e) => {
+      const rect = wrap.getBoundingClientRect();
+      cursorX = e.clientX - rect.left;
+      render();
+    });
+    wrap.addEventListener('mouseleave', () => {
+      cursorX = null;
+      render();
+    });
+
+    document.getElementById('btnResetView').addEventListener('click', () => {
+      origin.x = wrap.clientWidth * 0.45;
+      origin.y = wrap.clientHeight * 0.55;
+      scaleX = 8;
+      scaleY = 15;
+      render();
+    });
+
+    // Init
+    applyPreset('long_call');
+    resize();
+  </script>
+</body>
+</html>
